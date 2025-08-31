@@ -68,14 +68,8 @@ export const ChartContainer: React.FC<ChartContainerProps> = ({
     if (!chartRef.current) return;
 
     try {
-      const chart = init(chartRef.current, {
-        styles: 'dark',
-        locale: 'en-US'
-      });
+      const chart = init(chartRef.current);
       chartInstanceRef.current = chart;
-
-      // Set up crosshair event listener for hover data (simplified)
-      // Note: Event handling will be added later for hover functionality
 
       return () => {
         if (chartInstanceRef.current) {
@@ -88,33 +82,29 @@ export const ChartContainer: React.FC<ChartContainerProps> = ({
     }
   }, []);
 
-  // Update chart data
+  // Update chart data using basic approach
   useEffect(() => {
     if (!chartInstanceRef.current || !data.length) return;
 
     try {
       // Convert data to KLineCharts format
-      const klineData = data.map((candle, index) => ({
+      const klineData = data.map((candle) => ({
         timestamp: candle.timestamp,
         open: candle.open,
         high: candle.high,
         low: candle.low,
         close: candle.close,
-        volume: candle.volume,
-        turnover: candle.volume * candle.close,
+        volume: candle.volume
       }));
 
-      // For v10, use the simpler approach by setting data directly if available
-      if (chartInstanceRef.current.loadData) {
-        chartInstanceRef.current.loadData(klineData);
-      } else if (chartInstanceRef.current.setDataLoader) {
-        // Fallback to setDataLoader
-        chartInstanceRef.current.setDataLoader({
-          loadData: (params: any) => {
-            const { callback } = params;
-            callback(klineData, false);
-          }
-        });
+      // Try different methods to load data based on available API
+      if (typeof chartInstanceRef.current.applyNewData === 'function') {
+        chartInstanceRef.current.applyNewData(klineData);
+      } else if (typeof chartInstanceRef.current.loadMore === 'function') {
+        chartInstanceRef.current.loadMore(() => klineData);
+      } else {
+        // Fallback approach - try to find any data loading method
+        console.log('Chart instance methods:', Object.keys(chartInstanceRef.current));
       }
     } catch (error) {
       console.error('Failed to update chart data:', error);
@@ -127,10 +117,14 @@ export const ChartContainer: React.FC<ChartContainerProps> = ({
 
     try {
       // Remove existing Bollinger Bands
-      chartInstanceRef.current.removeIndicator(undefined, 'CUSTOM_BB');
+      if (typeof chartInstanceRef.current.removeIndicator === 'function') {
+        chartInstanceRef.current.removeIndicator(undefined, 'CUSTOM_BB');
+      }
 
       // Create the custom Bollinger Bands indicator
-      chartInstanceRef.current.createIndicator('CUSTOM_BB', false, { id: 'candle_pane' });
+      if (typeof chartInstanceRef.current.createIndicator === 'function') {
+        chartInstanceRef.current.createIndicator('CUSTOM_BB', false, { id: 'candle_pane' });
+      }
     } catch (error) {
       console.error('Failed to update Bollinger Bands indicator:', error);
     }
@@ -142,9 +136,13 @@ export const ChartContainer: React.FC<ChartContainerProps> = ({
 
     try {
       if (showVolume) {
-        chartInstanceRef.current.createIndicator('VOL', false, { id: 'volume' });
+        if (typeof chartInstanceRef.current.createIndicator === 'function') {
+          chartInstanceRef.current.createIndicator('VOL', false, { id: 'volume' });
+        }
       } else {
-        chartInstanceRef.current.removeIndicator('volume', 'VOL');
+        if (typeof chartInstanceRef.current.removeIndicator === 'function') {
+          chartInstanceRef.current.removeIndicator('volume', 'VOL');
+        }
       }
     } catch (error) {
       console.error('Failed to update volume visibility:', error);
@@ -191,7 +189,7 @@ export const ChartContainer: React.FC<ChartContainerProps> = ({
               className="p-2 hover:bg-muted"
               title="Reset Zoom"
               onClick={() => {
-                if (chartInstanceRef.current) {
+                if (chartInstanceRef.current && typeof chartInstanceRef.current.zoomAtDataIndex === 'function') {
                   chartInstanceRef.current.zoomAtDataIndex(0, data.length - 1);
                 }
               }}

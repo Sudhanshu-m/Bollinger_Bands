@@ -33,6 +33,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
             variant="ghost"
             size="icon"
             className="p-2 hover:bg-muted"
+            onClick={onOpenSettings}
             data-testid="button-settings"
           >
             <Settings className="h-4 w-4 text-muted-foreground" />
